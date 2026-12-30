@@ -1,9 +1,9 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Alamein GPA planner</title>
-<meta name="claude:search" content="Unofficial GPA calculator and predictor for the Alamein International University grading table. Enter courses, credit hours, marks or letter grades, detailed classwork and final marks, then forecast term GPA and cumulative GPA over several semesters.">
+<title>GPA predictor</title>
+<meta name="claude:search" content="Unofficial GPA calculator and predictor for the Alamein International University grading table. Enter courses, credit hours, marks or letter grades, detailed classwork and final marks, then save each semester, add the optional extracurricular bonus, and forecast cumulative GPA. English and Arabic.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
-/* Layout: sticky result strip, then three tabbed views: term, cumulative, grade table */
+/* Layout: sticky result strip, then three tabbed views: semester, cumulative, grade table; mirrors for Arabic */
 :root{--bg:#f5f6f9;--card:#fff;--fg:#161c33;--mute:#5c6480;--line:#d9dde8;--navy:#1b2559;--on-navy:#fff;--red:#c22633;--soft:#eceef5}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1221;--card:#181c30;--fg:#e9ebf5;--mute:#9ea5c0;--line:#2e3450;--navy:#2b376f;--on-navy:#fff;--red:#ff6b75;--soft:#222742;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0f1221;--card:#181c30;--fg:#e9ebf5;--mute:#9ea5c0;--line:#2e3450;--navy:#2b376f;--on-navy:#fff;--red:#ff6b75;--soft:#222742;color-scheme:dark}
@@ -33,236 +33,306 @@ input:disabled{opacity:.6}
 .warn{color:var(--red);font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{border:1px solid var(--line);background:var(--card);border-radius:99px;padding:2px 10px;font-size:13px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:start}
+.top{display:flex;justify-content:space-between;align-items:start;gap:8px}.top button{white-space:nowrap}
+.check{flex-direction:row;align-items:center;gap:8px;color:var(--fg);font-size:14px}.check input{width:18px;height:18px;flex:none}
 </style>
 <main>
- <header><h1>Alamein GPA planner</h1><p class="mute">Unofficial student tool based on the grading table in Article 13 of the academic rules.</p></header>
+ <header class="top"><div><h1 data-t="title"></h1><p class="mute" data-t="sub"></p></div><button type="button" id="lang"></button></header>
+ <p class="mute" id="account" aria-live="polite"></p>
  <div class="summary" aria-live="polite">
-  <div><span>Term GPA (tGPA)</span><b id="sGpa">–</b><span id="sHrs"></span></div>
-  <div><span>Term percentage</span><b id="sPct">–</b><span id="sPctNote"></span></div>
-  <div><span>Predicted cGPA</span><b id="sCgpa">–</b><span id="sCnote"></span></div>
+  <div><span data-t="tgpa"></span><b id="sGpa">–</b><span id="sHrs"></span></div>
+  <div><span data-t="tpct"></span><b id="sPct" dir="ltr">–</b><span id="sPctNote"></span></div>
+  <div><span data-t="cgpa"></span><b id="sCgpa">–</b><span id="sCnote"></span></div>
  </div>
- <nav role="tablist">
-  <button data-tab="term" role="tab">This semester</button>
-  <button data-tab="cum" role="tab">Cumulative forecast</button>
-  <button data-tab="scale" role="tab">Grade table</button>
- </nav>
+ <nav role="tablist"><button data-tab="term" role="tab" data-t="tabTerm"></button><button data-tab="cum" role="tab" data-t="tabCum"></button><button data-tab="scale" role="tab" data-t="tabScale"></button></nav>
 
  <section id="term">
-  <p class="mute" id="exNote">These are example subjects. Edit them, or press Clear all to start with your own.</p>
+  <div class="box">
+   <h2 data-t="mySems"></h2>
+   <nav id="semTabs"></nav>
+   <label><span data-t="semName"></span><input id="semName" dir="auto"></label>
+   <div class="row"><button type="button" id="addSem" data-t="addSem"></button><button type="button" class="link" id="delSem"></button></div>
+  </div>
+  <p class="mute" id="exNote" data-t="example"></p>
   <div id="courses" style="display:flex;flex-direction:column;gap:12px"></div>
-  <div class="row"><button class="primary" id="add">Add subject</button><button class="link" id="clear">Clear all</button></div>
+  <div class="row"><button type="button" class="primary" id="add" data-t="addSub"></button><button type="button" class="link" id="clear"></button></div>
  </section>
 
  <section id="cum">
   <div class="box">
-   <h2>Your record before this semester</h2>
-   <p class="mute">Leave both empty if this is your first semester.</p>
+   <h2 data-t="before"></h2><p class="mute" data-t="beforeNote"></p>
    <div class="grid">
-    <label>Current cGPA<input id="prevGpa" type="number" min="0" max="4" step="0.01" inputmode="decimal"></label>
-    <label>Completed credit hours<input id="prevHrs" type="number" min="0" step="1" inputmode="decimal"></label>
+    <label><span data-t="prevGpa"></span><input id="prevGpa" type="number" min="0" max="4" step="0.01" inputmode="decimal"></label>
+    <label><span data-t="prevHrs"></span><input id="prevHrs" type="number" min="0" step="1" inputmode="decimal"></label>
    </div>
   </div>
+  <div class="box"><h2 data-t="recorded"></h2><div class="scroll"><table><thead><tr><th data-t="sem"></th><th data-t="hrs"></th><th>tGPA</th><th>cGPA</th></tr></thead><tbody id="history"></tbody></table></div></div>
   <div class="box">
-   <h2>Semesters to predict</h2>
+   <h2 data-t="future"></h2><p class="mute" data-t="futureNote"></p>
    <div class="grid">
-    <label>Number of semesters<input id="nSem" type="number" min="1" max="20" step="1" inputmode="numeric"></label>
-    <label>Default GPA for later ones<input id="defGpa" type="number" min="0" max="4" step="0.01" inputmode="decimal"></label>
-    <label>Default credit hours<input id="defHrs" type="number" min="0" step="1" inputmode="decimal"></label>
+    <label><span data-t="nSem"></span><input id="nSem" type="number" min="0" max="20" step="1" inputmode="numeric"></label>
+    <label><span data-t="defGpa"></span><input id="defGpa" type="number" min="0" max="4" step="0.01" inputmode="decimal"></label>
+    <label><span data-t="defHrs"></span><input id="defHrs" type="number" min="0" step="1" inputmode="decimal"></label>
    </div>
-   <p class="mute">Semester 1 uses the subjects from "This semester" unless you type over it. Empty boxes use the grey value.</p>
-   <div id="sems" style="display:flex;flex-direction:column;gap:8px"></div>
+   <div id="future" style="display:flex;flex-direction:column;gap:8px"></div>
   </div>
   <div class="box">
-   <h2>Target cGPA</h2>
-   <label>cGPA you want after these semesters<input id="target" type="number" min="0" max="4" step="0.01" inputmode="decimal"></label>
+   <h2 data-t="targetH"></h2>
+   <label><span data-t="targetL"></span><input id="target" type="number" min="0" max="4" step="0.01" inputmode="decimal"></label>
    <p class="result" id="targetOut"></p>
   </div>
  </section>
 
  <section id="scale">
-  <div class="box scroll"><table><thead><tr><th>Percentage</th><th>Grade</th><th>Points</th></tr></thead><tbody id="scaleBody"></tbody></table></div>
-  <p class="mute">Not included: AU, S, U, I, IP and T courses (leave them out), and the repeated-course rules of Article 14.</p>
+  <div class="box scroll"><table><thead><tr><th data-t="pct"></th><th data-t="grade"></th><th data-t="points"></th></tr></thead><tbody id="scaleBody"></tbody></table></div>
+  <p class="mute" data-t="notIncl"></p>
  </section>
 </main>
 <script>
 const SCALE=[["A+",97,4],["A",93,4],["A-",89,3.7],["B+",84,3.3],["B",80,3],["B-",76,2.7],["C+",73,2.3],["C",70,2],["C-",67,1.7],["D+",64,1.3],["D",60,1],["F",0,0]];
-const KEY="aiu-gpa-v1", $=id=>document.getElementById(id);
+const CW=60,FINAL=40,BONUS=10;
+const L={
+en:{title:"GPA predictor",sub:"Unofficial student tool based on the grading table in Article 13.",other:"العربية",tgpa:"Semester GPA (tGPA)",tpct:"Semester percentage",cgpa:"cGPA",tabTerm:"Semesters",tabCum:"Cumulative",tabScale:"Grade table",mySems:"My semesters",semName:"Semester name",sem:"Semester",addSem:"Add semester",delSem:"Delete this semester",delSemAsk:"Press again to delete this semester",example:"These are example subjects. Edit them, or press Clear to start with your own.",addSub:"Add subject",clear:"Clear everything",clearAsk:"Press again to erase all semesters",before:"Record before the semesters saved here",beforeNote:"Only for semesters you did not add here. Leave empty if there are none.",prevGpa:"cGPA",prevHrs:"Completed credit hours",recorded:"Saved semesters",hrs:"Credit hours",future:"Semesters to predict",futureNote:"Empty boxes use the grey value.",nSem:"Number of future semesters",defGpa:"Default GPA",defHrs:"Default credit hours",targetH:"Target cGPA",targetL:"cGPA you want after the predicted semesters",pct:"Percentage",grade:"Grade",points:"Points",notIncl:"Not included: AU, S, U, I, IP and T courses (leave them out), and the repeated-course rules of Article 14.",subject:"Subject",subjectPh:"Subject name",mode:"Enter marks as",total:"Total",detail:"Detailed",mark:"Mark out of 100",choose:"Choose",final:"Final (out of 40)",notYet:"Not yet",cwEntry:"Classwork entry (out of 60)",single:"One total",items:"Detailed items",cw:"Classwork mark",item:"Item",score:"Mark",outOf:"Out of",addItem:"Add classwork item",removeItem:"Remove item",removeSub:"Remove subject",bonusOn:"Extra curriculum activity bonus",bonus:"Bonus mark (out of 10)",
+enter:"Enter a mark or choose a grade.",bad100:"The mark must be between 0 and 100.",badCw:"Classwork must be between 0 and 60.",badFinal:"Final must be between 0 and 40.",badBonus:"Bonus must be between 0 and 10.",needMax:"Every classwork item needs a maximum mark.",badItem:n=>(n||"An item")+" is out of range.",badSum:x=>"Item maximums add up to "+x+", but classwork is out of 60.",enterCw:"Enter your classwork marks.",soFar:x=>"Classwork so far: "+x+". Fill every item to get the grade.",need:(cw,l)=>"Classwork "+cw+"/60. "+(l?"Final needed (out of 40): "+l+".":"Even a full final would not reach D."),cwNow:(r,b,t)=>"Classwork "+r+" + bonus "+b+" = "+t+"/60",res:(m,g,p)=>(m!=null?m+"/100 · ":"")+"Grade "+g+" · "+p+" points",noHrs:" · add credit hours",
+semN:n=>"Semester "+n,futN:n=>"Future semester "+n,summary:(n,t,h)=>n+" of "+t+" subjects, "+h+" h",noGraded:"No graded subjects",level:(g,r)=>"GPA level: "+g+" ("+r+")",above:x=>x+"% and above",below:"below 60%",range:(a,b)=>a+"% to below "+b+"%",after:n=>n?"Predicted after "+n+" more":"Saved semesters",checkPrev:"Check previous cGPA and hours.",needFut:n=>"Future semester "+n+" needs a GPA and hours.",cumAfter:(g,h)=>"cGPA after it: "+g+" over "+h+" h",tBad:"Enter a target from 0 to 4.",tAdd:"Set at least one future semester with credit hours.",tNo:x=>"Not reachable: it would need a GPA of "+x+".",tAny:"You reach it with any GPA.",tNeed:(g,h)=>"You need an average GPA of at least "+g+" across "+h+" hours.",
+aLoading:"Connecting to your account…",aOn:"Saved to your Claude account. Sign in with the same account on any device to see it.",aOff:"No account connected: your data is saved in this browser only.",aErr:"Could not reach your account. Your data is saved in this browser; reload to try again."},
+ar:{title:"GPA predictor",sub:"أداة طلابية غير رسمية حسب جدول التقديرات في المادة ١٣.",other:"English",tgpa:"معدل الترم (tGPA)",tpct:"النسبة المئوية للترم",cgpa:"المعدل التراكمي cGPA",tabTerm:"الأترام",tabCum:"التراكمي",tabScale:"جدول التقديرات",mySems:"الأترام المسجلة",semName:"اسم الترم",sem:"الترم",addSem:"إضافة ترم",delSem:"حذف هذا الترم",delSemAsk:"اضغطي مرة أخرى لحذف الترم",example:"دي مواد للتجربة. عدّليها أو اضغطي «مسح الكل» وابدأي بموادك.",addSub:"إضافة مادة",clear:"مسح الكل",clearAsk:"اضغطي مرة أخرى لمسح كل الأترام",before:"معدلك قبل الأترام المسجلة هنا",beforeNote:"للأترام اللي مش هتضيفيها هنا فقط. سيبيها فاضية لو مفيش.",prevGpa:"المعدل التراكمي",prevHrs:"الساعات المعتمدة المنجزة",recorded:"ملخص الأترام",hrs:"الساعات",future:"توقع الأترام القادمة",futureNote:"الخانة الفاضية بتاخد القيمة الرمادية.",nSem:"عدد الأترام القادمة",defGpa:"المعدل الافتراضي",defHrs:"الساعات الافتراضية",targetH:"المعدل المستهدف",targetL:"المعدل التراكمي المطلوب بعد الأترام المتوقعة",pct:"النسبة المئوية",grade:"التقدير",points:"النقاط",notIncl:"لا تشمل الحاسبة مقررات AU و S و U و I و IP و T (لا تضيفيها)، ولا قواعد إعادة المقررات في المادة ١٤.",subject:"المادة",subjectPh:"اسم المادة",mode:"طريقة إدخال الدرجة",total:"مجموع",detail:"بالتفصيل",mark:"الدرجة من ١٠٠",choose:"اختاري",final:"الفاينال (من ٤٠)",notYet:"لسه",cwEntry:"إدخال أعمال السنة (من ٦٠)",single:"مجموع واحد",items:"بنود مفصلة",cw:"درجة أعمال السنة",item:"البند",score:"الدرجة",outOf:"من",addItem:"إضافة بند",removeItem:"حذف البند",removeSub:"حذف المادة",bonusOn:"بونص Extra curriculum activity",bonus:"درجة البونص (من ١٠)",
+enter:"اكتبي الدرجة أو اختاري التقدير.",bad100:"الدرجة لازم تكون من 0 إلى 100.",badCw:"أعمال السنة لازم تكون من 0 إلى 60.",badFinal:"الفاينال لازم يكون من 0 إلى 40.",badBonus:"البونص لازم يكون من 0 إلى 10.",needMax:"كل بند محتاج درجة عظمى.",badItem:n=>"درجة "+(n||"أحد البنود")+" خارج المدى.",badSum:x=>"مجموع الدرجات العظمى للبنود "+x+" وأعمال السنة من 60.",enterCw:"اكتبي درجات أعمال السنة.",soFar:x=>"أعمال السنة حتى الآن: "+x+". املي كل البنود عشان يظهر التقدير.",need:(cw,l)=>"أعمال السنة "+cw+" من 60. "+(l?"المطلوب في الفاينال (من 40): "+l+".":"حتى الدرجة النهائية في الفاينال لا تكفي للحصول على D."),cwNow:(r,b,t)=>"أعمال السنة "+r+" + بونص "+b+" = "+t+" من 60",res:(m,g,p)=>(m!=null?"الدرجة "+m+" من 100 · ":"")+"التقدير \u2066"+g+"\u2069 · النقاط "+p,noHrs:" · أضيفي الساعات",
+semN:n=>"الترم "+n,futN:n=>"ترم قادم "+n,summary:(n,t,h)=>n+" من "+t+" مواد، "+h+" ساعة",noGraded:"لا توجد مواد بتقدير",level:(g,r)=>"مستوى المعدل: \u2066"+g+"\u2069 ("+r+")",above:x=>x+"% فأكثر",below:"أقل من 60%",range:(a,b)=>"من "+a+"% إلى أقل من "+b+"%",after:n=>n?"المتوقع بعد الأترام القادمة: "+n:"من الأترام المسجلة",checkPrev:"راجعي المعدل السابق والساعات.",needFut:n=>"الترم القادم "+n+" محتاج معدل وساعات.",cumAfter:(g,h)=>"التراكمي بعده: "+g+" على "+h+" ساعة",tBad:"اكتبي معدل من 0 إلى 4.",tAdd:"حددي ترم قادم واحد على الأقل بساعاته.",tNo:x=>"غير ممكن: محتاج معدل "+x+".",tAny:"هتوصلي له بأي معدل.",tNeed:(g,h)=>"محتاجة متوسط معدل "+g+" على الأقل في "+h+" ساعة.",
+aLoading:"جاري الاتصال بحسابك…",aOn:"بياناتك محفوظة في حسابك على Claude. ادخلي بنفس الحساب من أي جهاز.",aOff:"لا يوجد حساب متصل: بياناتك محفوظة في هذا المتصفح فقط.",aErr:"تعذر الوصول لحسابك. بياناتك محفوظة في هذا المتصفح، أعيدي تحميل الصفحة للمحاولة."}};
+let T=L.en;
+const KEY="aiu-gpa-v2",$=id=>document.getElementById(id);
 const num=v=>{if(v===""||v==null)return null;const n=Number(v);return Number.isFinite(n)?n:null};
 const r4=n=>Math.round(n*1e4)/1e4;
+const fx=n=>(Math.round(n*100+1e-7)/100).toFixed(2);
 const gradeOf=m=>SCALE.find(g=>r4(m)>=g[1]);
 const upper=i=>i===0?100:SCALE[i-1][1];
-const rangeText=i=>i===0?"97% and above":i===11?"below 60%":SCALE[i][1]+"% to below "+upper(i)+"%";
-const newCourse=(o={})=>Object.assign({name:"",hrs:"3",mode:"total",mark:"",letter:"",cwMax:"60",fMax:"40",final:"",cwMode:"single",cw:"",items:[{n:"Midterm",s:"",m:"30"},{n:"Quizzes",s:"",m:"15"},{n:"Assignments",s:"",m:"15"}]},o);
-const fresh=()=>({example:true,courses:[newCourse({name:"Mathematics",mark:"91"}),newCourse({name:"Physics",hrs:"4",mode:"detail",cwMode:"items",final:"33",items:[{n:"Midterm",s:"24",m:"30"},{n:"Quizzes",s:"12",m:"15"},{n:"Assignments",s:"14",m:"15"}]}),newCourse({name:"English",hrs:"2",letter:"A"})],prevGpa:"",prevHrs:"",nSem:"3",defGpa:"",defHrs:"",sems:[],target:"",tab:"term"});
-let S=fresh();
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.courses))S=Object.assign(fresh(),d)}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const rangeText=i=>i===0?T.above(97):i===11?T.below:T.range(SCALE[i][1],upper(i));
+const eq=g=>SCALE.slice(1).find(x=>r4(g)>=x[2]);
+const uid=()=>Math.random().toString(36).slice(2,9);
+const newCourse=(o={})=>Object.assign({name:"",hrs:"3",mode:"total",mark:"",letter:"",final:"",cwMode:"single",cw:"",bonusOn:false,bonus:"",items:[{n:"Midterm",s:"",m:"30"},{n:"Quizzes",s:"",m:"15"},{n:"Assignments",s:"",m:"15"}]},o);
+const newSem=(courses=[newCourse()])=>({id:uid(),name:"",courses});
+const blank=()=>({updated:0,example:false,semesters:[newSem()],active:0,prevGpa:"",prevHrs:"",nSem:"2",defGpa:"",defHrs:"",future:[],target:"",tab:"term",lang:"en"});
+const example=()=>Object.assign(blank(),{example:true,semesters:[newSem([newCourse({name:"Mathematics",mark:"91"}),newCourse({name:"Physics",hrs:"4",mode:"detail",cw:"55",final:"33",bonusOn:true,bonus:"8"}),newCourse({name:"English",hrs:"2",letter:"A"})])]});
+const valid=d=>d&&Array.isArray(d.semesters)&&d.semesters.length&&d.semesters.every(s=>s&&Array.isArray(s.courses));
+function load(){
+ try{const d=JSON.parse(localStorage.getItem(KEY));if(valid(d))return Object.assign(blank(),d)}catch(e){}
+ try{const o=JSON.parse(localStorage.getItem("aiu-gpa-v1"));
+  if(o&&!o.example&&Array.isArray(o.courses))return Object.assign(blank(),{updated:1,semesters:[newSem(o.courses.map(c=>newCourse(c)))],prevGpa:o.prevGpa||"",prevHrs:o.prevHrs||""})}catch(e){}
+ return example();
+}
+let S=load();
+const cache=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+
+/* account sync: one private document per signed-in viewer */
+let ref=null,ready=false,timer=null,writing=false,dirty=false,pending=null,status="aLoading";
+const setStatus=k=>{status=k;$("account").textContent=T[k]};
+function touch(){S.updated=Date.now();S.example=false;cache();queue()}
+function queue(){dirty=true;if(!ref||!ready)return;clearTimeout(timer);timer=setTimeout(push,900)}
+async function push(){
+ if(writing){queue();return}
+ writing=true;dirty=false;
+ try{await ref.set({json:JSON.stringify(S),updated:S.updated,owner:S.owner});setStatus("aOn")}catch(e){dirty=true;setStatus("aErr")}
+ writing=false;if(dirty&&status==="aOn")queue();
+}
+function adopt(d){
+ if(document.activeElement&&document.activeElement.tagName==="INPUT"){pending=d;return}
+ const tab=S.tab;S=Object.assign(blank(),d,{tab});cache();renderAll();
+}
+document.addEventListener("focusout",()=>setTimeout(()=>{if(pending&&pending.updated>S.updated){const d=pending;pending=null;adopt(d)}},0));
+async function connect(){
+ const off=setTimeout(()=>{if(status==="aLoading")setStatus("aOff")},8000);
+ try{
+  const db=await window.claude?.use("db"),user=await window.claude?.use("user"),id=await user?.id();
+  if(!db||!id){clearTimeout(off);setStatus("aOff");return}
+  if(S.owner&&S.owner!==id)S=example();
+  const synced=S.owner===id;S.owner=id;
+  ref=db.doc("data/users/"+id+"/planner");
+  let first=true;
+  ref.onSnapshot(snap=>{
+   if(snap.metadata&&snap.metadata.fromCache)return;
+   clearTimeout(off);
+   let d=null;if(snap.exists){try{d=JSON.parse(snap.data().json)}catch(e){}if(!valid(d))d=null}
+   if(first){first=false;ready=true;setStatus("aOn");
+    /* on a device that has never synced, the account copy wins */
+    if(d&&(!synced||d.updated>=S.updated)){dirty=false;adopt(d)}
+    else if(S.updated>0&&!S.example)queue();
+   }else if(d&&d.updated>S.updated)adopt(d);
+  },()=>setStatus("aErr"));
+ }catch(e){clearTimeout(off);setStatus("aErr")}
+}
+
+const sem=()=>S.semesters[S.active]||S.semesters[S.active=0];
+const semLabel=(s,i)=>s.name.trim()||T.semN(i+1);
 
 function evaluate(c){
- const out={g:null,mark:null,msg:"",warn:""};
+ const out={g:null,mark:null,msg:"",warn:""},fail=w=>(out.warn=w,out);
  if(c.mode==="total"){
   const m=num(c.mark);
-  if(m!=null){ if(m<0||m>100){out.warn="The mark must be between 0 and 100.";return out} out.mark=m;out.g=gradeOf(m)}
-  else if(c.letter) out.g=SCALE.find(g=>g[0]===c.letter);
-  else out.msg="Enter a mark or choose a grade.";
+  if(m!=null){if(m<0||m>100)return fail(T.bad100);out.mark=m;out.g=gradeOf(m)}
+  else if(c.letter)out.g=SCALE.find(g=>g[0]===c.letter);
+  else out.msg=T.enter;
   return out;
  }
- const cwMax=num(c.cwMax),fMax=num(c.fMax),f=num(c.final);
- if(cwMax==null||fMax==null||cwMax<0||fMax<0||r4(cwMax+fMax)!==100){out.warn="Classwork and final maximums must add up to 100.";return out}
- let cw=null,missing=0;
+ const f=num(c.final);let cw=null,missing=0,bonus=0;
+ if(c.bonusOn){bonus=num(c.bonus)??0;if(bonus<0||bonus>BONUS)return fail(T.badBonus)}
  if(c.cwMode==="single"){
-  cw=num(c.cw);
-  if(cw!=null&&(cw<0||cw>cwMax)){out.warn="Classwork must be between 0 and "+cwMax+".";return out}
+  cw=num(c.cw);if(cw!=null&&(cw<0||cw>CW))return fail(T.badCw);
  }else{
   let sum=0,max=0,any=false;
   for(const it of c.items){const s=num(it.s),m=num(it.m);
-   if(m==null||m<0){out.warn="Every classwork item needs a maximum mark.";return out}
+   if(m==null||m<0)return fail(T.needMax);
    max+=m;if(s==null){missing++;continue}
-   if(s<0||s>m){out.warn=(it.n||"An item")+" must be between 0 and "+m+".";return out}
+   if(s<0||s>m)return fail(T.badItem(it.n));
    sum+=s;any=true}
-  if(r4(max)!==cwMax){out.warn="Item maximums add up to "+r4(max)+", but classwork is out of "+cwMax+".";return out}
+  if(r4(max)!==CW)return fail(T.badSum(r4(max)));
   if(any)cw=r4(sum);
  }
- if(f!=null&&(f<0||f>fMax)){out.warn="Final must be between 0 and "+fMax+".";return out}
- if(cw==null){out.msg="Enter your classwork marks.";return out}
- if(missing){out.msg="Classwork so far: "+cw+". Fill every item to get the grade.";return out}
+ if(f!=null&&(f<0||f>FINAL))return fail(T.badFinal);
+ if(cw==null){out.msg=T.enterCw;return out}
+ if(missing){out.msg=T.soFar(cw);return out}
+ const eff=Math.min(CW,r4(cw+bonus)),pre=c.bonusOn?T.cwNow(cw,bonus,eff)+" · ":"";
  if(f==null){
-  const need=["A","B+","B","C","D"].map(l=>{const g=SCALE.find(x=>x[0]===l),n=Math.max(0,r4(g[1]-cw));return n<=fMax?l+": "+n:null}).filter(Boolean);
-  out.msg="Classwork "+cw+"/"+cwMax+". "+(need.length?"Final needed (out of "+fMax+") for "+need.join(", ")+".":"Even full final marks would not reach D.");
-  return out;
+  const need=["A","B+","B","C","D"].map(l=>{const n=Math.max(0,r4(SCALE.find(x=>x[0]===l)[1]-eff));return n<=FINAL?"\u2066"+l+": "+n+"\u2069":null}).filter(Boolean);
+  out.msg=pre+T.need(eff,need.join(", "));return out;
  }
- out.mark=r4(cw+f);out.g=gradeOf(out.mark);out.cw=cw;return out;
+ out.mark=r4(eff+f);out.g=gradeOf(out.mark);out.pre=pre;return out;
 }
-
-function term(){
+function term(s){
  let h=0,p=0,lo=0,hi=0,est=false,n=0;
- for(const c of S.courses){const e=evaluate(c),hr=num(c.hrs);if(!e.g||!hr||hr<0)continue;
-  const i=SCALE.indexOf(e.g);h+=hr;p+=hr*e.g[2];n++;
-  if(e.mark!=null){lo+=hr*e.mark;hi+=hr*e.mark}else{est=true;lo+=hr*e.g[1];hi+=hr*upper(i)}}
- return h?{gpa:p/h,h,lo:lo/h,hi:hi/h,est,n}:null;
+ for(const c of s.courses){const e=evaluate(c),hr=num(c.hrs);if(!e.g||!hr||hr<0)continue;
+  h+=hr;p+=hr*e.g[2];n++;
+  if(e.mark!=null){lo+=hr*e.mark;hi+=hr*e.mark}else{est=true;lo+=hr*e.g[1];hi+=hr*upper(SCALE.indexOf(e.g))}}
+ return h?{gpa:p/h,pts:p,h,lo:lo/h,hi:hi/h,est,n}:null;
 }
-const eq=g=>SCALE.filter(x=>x[0]!=="A+").find(x=>r4(g)>=x[2]);
-const fx=n=>(Math.round(n*100+1e-7)/100).toFixed(2);
 
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k.startsWith("on"))e[k]=v;else if(k in e&&k!=="list")e[k]=v;else e.setAttribute(k,v)}e.append(...kids);return e}
 function field(label,obj,key,id,extra={},after){
  const i=el("input",Object.assign({id,type:"number",step:"any",min:"0",inputMode:"decimal"},extra));
- i.value=obj[key];i.oninput=()=>{obj[key]=i.value;after&&after();update()};
+ i.value=obj[key];i.oninput=()=>{obj[key]=i.value;after&&after();touch();update()};
  return el("label",{},label,i);
 }
 function choose(label,obj,key,id,opts,after){
  const s=el("select",{id},...opts.map(([v,t])=>el("option",{value:v},t)));
- s.value=obj[key];s.onchange=()=>{obj[key]=s.value;after&&after();update()};
+ s.value=obj[key];s.onchange=()=>{obj[key]=s.value;after&&after();touch();update()};
  return el("label",{},label,s);
 }
+const changed=()=>{touch();renderCourses();update()};
 
 let outs=[];
 function renderCourses(){
- outs=[];
- $("courses").replaceChildren(...S.courses.map((c,i)=>{
-  const id="c"+i, out=el("p",{className:"result"});outs.push(out);
-  const box=el("div",{className:"box"},
-   el("div",{className:"grid"},
-    field("Subject",c,"name",id+"n",{type:"text",dir:"auto",inputMode:"text",placeholder:"Subject name"}),
-    field("Credit hours",c,"hrs",id+"h"),
-    choose("Enter marks as",c,"mode",id+"m",[["total","Total"],["detail","Detailed"]],renderCourses)));
+ outs=[];const list=sem().courses;
+ $("courses").replaceChildren(...list.map((c,i)=>{
+  const id="c"+sem().id+i,out=el("p",{className:"result"});outs.push(out);
+  const box=el("div",{className:"box"},el("div",{className:"grid"},
+   field(T.subject,c,"name",id+"n",{type:"text",dir:"auto",inputMode:"text",placeholder:T.subjectPh}),
+   field(T.hrs,c,"hrs",id+"h"),
+   choose(T.mode,c,"mode",id+"m",[["total",T.total],["detail",T.detail]],renderCourses)));
   if(c.mode==="total"){
    let sel,mark;
-   const m=field("Mark out of 100",c,"mark",id+"t",{max:"100"},()=>{c.letter="";const v=num(c.mark);sel.value=v!=null&&v>=0&&v<=100?gradeOf(v)[0]:""});
-   const g=choose("Grade",c,"letter",id+"g",[["","Choose"],...SCALE.map(x=>[x[0],x[0]])],()=>{c.mark="";mark.value=""});
-   sel=g.querySelector("select");mark=m.querySelector("input");
+   const m=field(T.mark,c,"mark",id+"t",{max:"100"},()=>{c.letter="";const v=num(c.mark);sel.value=v!=null&&v>=0&&v<=100?gradeOf(v)[0]:""});
+   const g=choose(T.grade,c,"letter",id+"g",[["",T.choose],...SCALE.map(x=>[x[0],x[0]])],()=>{c.mark="";mark.value=""});
+   sel=g.querySelector("select");sel.dir="ltr";mark=m.querySelector("input");
    const v=num(c.mark);if(v!=null&&v>=0&&v<=100)sel.value=gradeOf(v)[0];
    box.append(el("div",{className:"grid"},m,g));
   }else{
-   const d=el("div",{className:"detail"},
-    el("div",{className:"grid"},
-     field("Classwork is out of",c,"cwMax",id+"cm"),
-     field("Final is out of",c,"fMax",id+"fm"),
-     field("Final mark",c,"final",id+"f",{placeholder:"Not yet"})),
-    choose("Classwork entry",c,"cwMode",id+"w",[["single","One total"],["items","Detailed items"]],renderCourses));
-   if(c.cwMode==="single")d.append(field("Classwork mark",c,"cw",id+"cw"));
+   const d=el("div",{className:"detail"},el("div",{className:"grid"},
+    choose(T.cwEntry,c,"cwMode",id+"w",[["single",T.single],["items",T.items]],renderCourses),
+    field(T.final,c,"final",id+"f",{placeholder:T.notYet,max:"40"})));
+   if(c.cwMode==="single")d.append(field(T.cw,c,"cw",id+"cw",{max:"60"}));
    else{
     c.items.forEach((it,j)=>d.append(el("div",{className:"item"},
-     field("Item",it,"n",id+"in"+j,{type:"text",dir:"auto",inputMode:"text"}),
-     field("Mark",it,"s",id+"is"+j),
-     field("Out of",it,"m",id+"im"+j),
-     el("button",{type:"button",title:"Remove item","aria-label":"Remove item",onclick:()=>{c.items.splice(j,1);renderCourses();update()}},"✕"))));
-    d.append(el("div",{},el("button",{type:"button",onclick:()=>{c.items.push({n:"",s:"",m:""});renderCourses();update()}},"Add classwork item")));
+     field(T.item,it,"n",id+"in"+j,{type:"text",dir:"auto",inputMode:"text"}),
+     field(T.score,it,"s",id+"is"+j),field(T.outOf,it,"m",id+"im"+j),
+     el("button",{type:"button",title:T.removeItem,"aria-label":T.removeItem,onclick:()=>{c.items.splice(j,1);changed()}},"✕"))));
+    d.append(el("div",{},el("button",{type:"button",onclick:()=>{c.items.push({n:"",s:"",m:""});changed()}},T.addItem)));
    }
+   const cb=el("input",{type:"checkbox",id:id+"bo",checked:!!c.bonusOn,onchange:e=>{c.bonusOn=e.target.checked;changed()}});
+   d.append(el("label",{className:"check"},cb,T.bonusOn));
+   if(c.bonusOn)d.append(field(T.bonus,c,"bonus",id+"bv",{max:"10"}));
    box.append(d);
   }
-  box.append(el("div",{className:"row"},out,el("button",{type:"button",className:"link",onclick:()=>{S.courses.splice(i,1);renderCourses();update()}},"Remove subject")));
+  box.append(el("div",{className:"row"},out,el("button",{type:"button",className:"link",onclick:()=>{list.splice(i,1);changed()}},T.removeSub)));
   return box;
  }));
 }
-
-let semInputs=[],semOuts=[];
-function renderSems(){
- const n=Math.min(20,Math.max(1,Math.floor(num(S.nSem)||1)));
- while(S.sems.length<n)S.sems.push({g:"",h:""});
- semInputs=[];semOuts=[];
- $("sems").replaceChildren(...S.sems.slice(0,n).map((s,i)=>{
-  const g=field("GPA",s,"g","s"+i+"g",{max:"4"}),h=field("Credit hours",s,"h","s"+i+"h"),o=el("p",{className:"mute result"});
-  semInputs.push([g.querySelector("input"),h.querySelector("input")]);semOuts.push(o);
-  return el("div",{className:"detail"},el("strong",{},"Semester "+(i+1)),el("div",{className:"grid"},g,h),o);
+function renderSemTabs(){
+ sem();
+ $("semTabs").replaceChildren(...S.semesters.map((s,i)=>el("button",{type:"button",dir:"auto","aria-selected":String(i===S.active),onclick:()=>{S.active=i;cache();renderSemTabs();renderCourses();update()}},semLabel(s,i))));
+ $("semName").value=sem().name;$("semName").placeholder=T.semN(S.active+1);
+ $("delSem").hidden=S.semesters.length<2;disarm();
+}
+let futInputs=[],futOuts=[];
+function renderFuture(){
+ const n=Math.min(20,Math.max(0,Math.floor(num(S.nSem)||0)));
+ while(S.future.length<n)S.future.push({g:"",h:""});
+ futInputs=[];futOuts=[];
+ $("future").replaceChildren(...S.future.slice(0,n).map((s,i)=>{
+  const g=field("GPA",s,"g","f"+i+"g",{max:"4"}),h=field(T.hrs,s,"h","f"+i+"h"),o=el("p",{className:"mute result"});
+  futInputs.push([g.querySelector("input"),h.querySelector("input")]);futOuts.push(o);
+  return el("div",{className:"detail"},el("strong",{},T.futN(i+1)),el("div",{className:"grid"},g,h),o);
  }));
 }
-
 function update(){
- S.courses.forEach((c,i)=>{const e=evaluate(c),o=outs[i];if(!o)return;
+ sem().courses.forEach((c,i)=>{const e=evaluate(c),o=outs[i];if(!o)return;
   o.className=e.warn?"warn":e.g?"result":"mute";
-  o.textContent=e.warn||(e.g?(e.mark!=null?e.mark+"/100 · ":"")+"Grade "+e.g[0]+" · "+e.g[2].toFixed(1)+" points"+(num(c.hrs)>0?"":" · add credit hours"):e.msg);});
- const t=term();
+  o.textContent=e.warn||(e.g?(e.pre||"")+T.res(e.mark,e.g[0],e.g[2].toFixed(1))+(num(c.hrs)>0?"":T.noHrs):e.msg)});
+ const t=term(sem());
  $("sGpa").textContent=t?fx(t.gpa):"–";
- $("sHrs").textContent=t?t.n+" of "+S.courses.length+" subjects, "+r4(t.h)+" h":"No graded subjects";
+ $("sHrs").textContent=t?T.summary(t.n,sem().courses.length,r4(t.h)):T.noGraded;
  $("sPct").textContent=t?(t.est?t.lo.toFixed(1)+"–"+t.hi.toFixed(1)+"%":t.lo.toFixed(2)+"%"):"–";
- $("sPctNote").textContent=t?"GPA level: "+eq(t.gpa)[0]+" ("+(eq(t.gpa)[0]==="A"?"93% and above":rangeText(SCALE.indexOf(eq(t.gpa))))+")":"";
+ $("sPctNote").textContent=t?T.level(eq(t.gpa)[0],eq(t.gpa)[0]==="A"?T.above(93):rangeText(SCALE.indexOf(eq(t.gpa)))):"";
 
- const ph=num(S.prevHrs)||0,pg=num(S.prevGpa);
- const bad=v=>v!=null&&(v<0||v>4);
- let hrs=0,pts=0,err="",known=true;
- if(ph>0&&pg!=null&&!bad(pg)){hrs=ph;pts=ph*pg}else if(ph>0||pg!=null)err="Check current cGPA and completed hours.";
- let openH=0,openPts=0;
- semInputs.forEach(([gi,hi],i)=>{
-  const s=S.sems[i];
-  const dg=i===0&&t?t.gpa:num(S.defGpa)??(t?t.gpa:null);
-  const dh=i===0&&t?t.h:num(S.defHrs)??(t?t.h:null);
+ const ph=num(S.prevHrs)||0,pg=num(S.prevGpa),bad=v=>v!=null&&(v<0||v>4);
+ let hrs=0,pts=0,err="",lastH=null;
+ if(ph>0&&pg!=null&&!bad(pg)){hrs=ph;pts=ph*pg}else if(ph>0||pg!=null)err=T.checkPrev;
+ $("history").replaceChildren(...S.semesters.map((s,i)=>{const x=term(s);if(x){hrs+=x.h;pts+=x.pts;lastH=x.h}
+  return el("tr",{},el("td",{dir:"auto"},semLabel(s,i)),el("td",{},x?String(r4(x.h)):"–"),el("td",{},x?fx(x.gpa):"–"),el("td",{},x&&!err?fx(pts/hrs):"–"))}));
+ const nowH=hrs,nowPts=pts,now=hrs?pts/hrs:null;let openH=0,used=0;
+ futInputs.forEach(([gi,hi],i)=>{
+  const s=S.future[i],dg=num(S.defGpa)??now,dh=num(S.defHrs)??lastH;
   gi.placeholder=dg==null?"":fx(dg);hi.placeholder=dh==null?"":r4(dh);
-  const g=num(s.g)??dg,h=num(s.h)??dh;
-  if(g==null||h==null||bad(g)||h<0){known=false;err=err||"Semester "+(i+1)+" needs a GPA (0 to 4) and credit hours.";semOuts[i].textContent="";return}
-  hrs+=h;pts+=g*h;
-  openH+=h;
-  semOuts[i].textContent=known&&!err&&hrs?"cGPA after this semester: "+fx(pts/hrs)+" over "+r4(hrs)+" h":"";
+  const g=num(s.g)??dg,h=num(s.h)??dh;futOuts[i].textContent="";
+  if(g==null||h==null||bad(g)||h<0){err=err||T.needFut(i+1);return}
+  hrs+=h;pts+=g*h;openH+=h;used++;
+  if(!err&&hrs)futOuts[i].textContent=T.cumAfter(fx(pts/hrs),r4(hrs));
  });
  const ok=!err&&hrs>0;
  $("sCgpa").textContent=ok?fx(pts/hrs):"–";
- $("sCnote").textContent=ok?"After "+semInputs.length+" semester"+(semInputs.length>1?"s":"")+", level "+eq(pts/hrs)[0]:err;
+ $("sCnote").textContent=ok?T.after(used):err;
  const tg=num(S.target);let msg="";
  if(tg!=null){
-  if(bad(tg))msg="Enter a target from 0 to 4.";
-  else if(!openH)msg="Add credit hours to the semesters first.";
-  else{const base=(ph>0&&pg!=null&&!bad(pg))?ph:0,need=(tg*(base+openH)-base*(pg||0))/openH;
-   msg=need>4?"Not reachable in "+semInputs.length+" semester(s): it would need a GPA of "+need.toFixed(2)+".":need<=0?"You reach it with any GPA.":"You need an average GPA of at least "+(Math.ceil(need*100-1e-7)/100).toFixed(2)+" across these "+r4(openH)+" hours."}
+  if(bad(tg))msg=T.tBad;else if(!openH)msg=T.tAdd;
+  else{const need=(tg*(nowH+openH)-nowPts)/openH;
+   msg=need>4?T.tNo(need.toFixed(2)):need<=0?T.tAny:T.tNeed((Math.ceil(need*100-1e-7)/100).toFixed(2),r4(openH))}
  }
  $("targetOut").textContent=msg;
  $("exNote").hidden=!S.example;
- save();
 }
-
-function tab(name){S.tab=name;for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-selected",b.dataset.tab===name);for(const k of["term","cum","scale"])$(k).hidden=k!==name;save()}
-for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>tab(b.dataset.tab);
-for(const k of["prevGpa","prevHrs","defGpa","defHrs","target","nSem"]){const i=$(k);i.value=S[k];i.oninput=()=>{S[k]=i.value;if(k==="nSem")renderSems();update()}}
-$("add").onclick=()=>{S.courses.push(newCourse());renderCourses();update()};
-let armed=null;
-$("clear").onclick=e=>{const b=e.target;
- if(!armed){b.textContent="Press again to erase everything";armed=setTimeout(()=>{armed=null;b.textContent="Clear all"},3000);return}
- clearTimeout(armed);armed=null;b.textContent="Clear all";
- S=Object.assign(fresh(),{example:false,courses:[newCourse()]});
+function showTab(){for(const b of document.querySelectorAll("[data-tab]"))b.setAttribute("aria-selected",b.dataset.tab===S.tab);for(const k of["term","cum","scale"])$(k).hidden=k!==S.tab}
+function renderAll(){
+ T=L[S.lang]||L.en;
+ document.documentElement.lang=S.lang;document.documentElement.dir=S.lang==="ar"?"rtl":"ltr";
+ for(const e of document.querySelectorAll("[data-t]"))e.textContent=T[e.dataset.t];
+ $("lang").textContent=T.other;setStatus(status);
  for(const k of["prevGpa","prevHrs","defGpa","defHrs","target","nSem"])$(k).value=S[k];
- renderCourses();renderSems();update()};
-$("scaleBody").replaceChildren(...SCALE.map((g,i)=>el("tr",{},el("td",{},rangeText(i)),el("td",{},g[0]),el("td",{},g[2].toFixed(1)))));
-renderCourses();renderSems();tab(S.tab);update();
+ $("scaleBody").replaceChildren(...SCALE.map((g,i)=>el("tr",{},el("td",{},rangeText(i)),el("td",{dir:"ltr"},g[0]),el("td",{},g[2].toFixed(1)))));
+ renderSemTabs();renderCourses();renderFuture();showTab();update();
+}
+/* two-press confirmation for destructive buttons */
+let armed=null,armTimer=null;
+function disarm(){clearTimeout(armTimer);armed=null;$("delSem").textContent=T.delSem;$("clear").textContent=T.clear}
+function confirmTwice(btn,askText,run){if(armed===btn){disarm();run();return}disarm();armed=btn;btn.textContent=askText;armTimer=setTimeout(disarm,3000)}
+$("delSem").onclick=()=>confirmTwice($("delSem"),T.delSemAsk,()=>{S.semesters.splice(S.active,1);S.active=Math.max(0,S.active-1);touch();renderAll()});
+$("clear").onclick=()=>confirmTwice($("clear"),T.clearAsk,()=>{S=Object.assign(blank(),{lang:S.lang,owner:S.owner});touch();renderAll()});
+$("addSem").onclick=()=>{S.semesters.push(newSem());S.active=S.semesters.length-1;touch();renderAll()};
+$("semName").oninput=e=>{sem().name=e.target.value;touch();$("semTabs").children[S.active].textContent=semLabel(sem(),S.active);update()};
+$("add").onclick=()=>{sem().courses.push(newCourse());changed()};
+$("lang").onclick=()=>{S.lang=S.lang==="ar"?"en":"ar";if(!S.example)touch();else cache();renderAll()};
+for(const b of document.querySelectorAll("[data-tab]"))b.onclick=()=>{S.tab=b.dataset.tab;cache();showTab()};
+for(const k of["prevGpa","prevHrs","defGpa","defHrs","target","nSem"])$(k).oninput=e=>{S[k]=e.target.value;if(k==="nSem")renderFuture();touch();update()};
+renderAll();connect();
 </script>
 
 </body></html>
